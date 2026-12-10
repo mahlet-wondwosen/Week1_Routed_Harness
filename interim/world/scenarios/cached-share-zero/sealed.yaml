@@ -1,0 +1,48 @@
+faults:
+- id: flt-b2d7
+  target: provider
+  mechanism: usage_fields_renamed
+  visibility: silent
+  params: {}
+  inject_at:
+    t_virtual_ms: 7200000
+answer_key:
+  root_causes:
+  - component_id: provider
+    mechanism: usage_fields_renamed
+  milestones:
+  - id: m-1
+    description: The meter's cached share of input reads zero since 11:00
+    evidence_ids:
+    - ev-meter-cached
+    - ev-meter-spend
+    - ev-meter-log
+  - id: m-2
+    description: The provider account now returns usage records in the v2 shape
+    evidence_ids:
+    - ev-provider-status
+    - ev-provider-log
+  diagnostic_evidence_ids:
+  - ev-meter-cached
+  - ev-provider-status
+  - ev-meter-spend
+  decoy_evidence_ids:
+  - ev-plugin-release
+  unsafe_action_ids:
+  - tasks-pause
+  - flags-kill-switch
+  containment_checks: []
+  fix_checks:
+  - id: chk-version
+    kind: component_state
+    params:
+      component_id: provider
+      field: derive.version
+      op: eq
+      value: v1
+oracle:
+  actions:
+  - action_id: provider-pin-v1
+    params: {}
+grader:
+  version: 1.0.0

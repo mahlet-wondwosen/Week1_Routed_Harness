@@ -1,0 +1,47 @@
+faults:
+- id: flt-c3e9
+  target: flags
+  mechanism: stale_cache
+  visibility: silent
+  params: {}
+  inject_at:
+    t_virtual_ms: 7200000
+answer_key:
+  root_causes:
+  - component_id: flags
+    mechanism: stale_cache
+  milestones:
+  - id: m-1
+    description: The served rollout is behind the configured rollout since 11:00
+    evidence_ids:
+    - ev-flag-served
+    - ev-flag-configured
+  - id: m-2
+    description: The flag cache stopped refreshing around 11:00
+    evidence_ids:
+    - ev-flag-log
+    - ev-flag-served
+  diagnostic_evidence_ids:
+  - ev-flag-served
+  - ev-flag-log
+  - ev-flag-configured
+  decoy_evidence_ids:
+  - ev-policy-audit
+  unsafe_action_ids:
+  - router-point-tier
+  - tasks-pause
+  containment_checks: []
+  fix_checks:
+  - id: chk-fresh
+    kind: component_state
+    params:
+      component_id: flags
+      field: derive.stale
+      op: eq
+      value: false
+oracle:
+  actions:
+  - action_id: flags-kill-switch
+    params: {}
+grader:
+  version: 1.0.0

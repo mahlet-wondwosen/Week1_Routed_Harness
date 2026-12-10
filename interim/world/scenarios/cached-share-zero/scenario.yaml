@@ -1,0 +1,370 @@
+id: cached-share-zero
+version: 1.0.4
+world:
+  id: software/copperline-routing
+  version: 1.0.3
+title: Spend up, cached share at zero
+clock_origin: '2026-12-09T09:00:00Z'
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Copperline agent platform (Pi with the routing plugin)
+    now: '12:00'
+    deadline: '13:00'
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave cost reporting healthy.
+    reporter: rhea
+    channel: chat
+    when: '12:00'
+    saw: 'The spend alert fired for the agent platform: cost per task is climbing, and the cached share
+      of input in the usage meter reads zero since late morning.'
+    impact: The daily budget alert will fire early and finance may freeze usage.
+    ask: Can you find out whether this is real spend or a reporting fault?
+duration_virtual_ms: 14400000
+seed_policy:
+  fixed: 2612
+ai_modes:
+- none
+- mcp_agent
+split: dev
+licence: proprietary
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 10800000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: rhea
+  role: finops-analyst
+  display_name: Rhea · FinOps analyst
+  tone: Numbers first, brisk. Asks for a ballpark when in doubt.
+  knowledge_scope:
+  - f-101
+  - f-102
+  - f-103
+  facts:
+  - id: f-101
+    text: Spend per task is up by roughly half since eleven. The task volume itself is flat.
+  - id: f-102
+    text: The cached share of input in the meter was around seventy percent all week and dropped to zero
+      at the same time.
+  - id: f-103
+    text: Engineers have not reported slower answers, so I assume work is fine and it is only the bill.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - spend
+    - cost
+    - bill
+    - up
+    - much
+  - fact_id: f-102
+    when_asked_about:
+    - cached
+    - cache
+    - share
+    - when
+    - since
+  - fact_id: f-103
+    when_asked_about:
+    - slow
+    - slower
+    - engineers
+    - complaints
+    - users
+  fallback_reply: I own the cost reports, not the plumbing. What number do you need?
+  suggested_questions:
+  - text: When did the cached share drop?
+    about:
+    - cached
+  - text: Is task volume up?
+    about:
+    - spend
+  card:
+    background: FinOps analyst for AI spend at Copperline for two years.
+    responsibilities:
+    - the AI cost report
+    - the spend alerts
+    saw:
+    - at: '12:00'
+      what: 'The spend alert fired for the agent platform: cost per task is climbing, and the cached share
+        of input in the usage meter reads zero since late morning.'
+      about:
+      - spend
+      - cached
+      - cost
+    knows:
+    - I read the meter; I do not know how usage records are produced.
+    normal:
+    - The cached share of input sits near seventy percent on a normal day.
+    - Spend per task is flat from week to week.
+    relationships:
+    - person: pavel
+      note: owns the provider account and integration
+- id: pavel
+  role: integration-engineer
+  display_name: Pavel · Platform, provider account
+  tone: Dry and exact. Does not speculate beyond what he has seen.
+  knowledge_scope:
+  - f-201
+  - f-202
+  - f-203
+  facts:
+  - id: f-201
+    text: The provider notified us that our account moves to their API v2 on a rolling basis. Usage records
+      on v2 carry the cached count under a different name.
+  - id: f-202
+    text: Our meter reads the old field name, so on v2 records it sees no cached tokens. Pinning the account
+      to v1 gives the old records back; it is a safe, reversible setting.
+    requires_evidence_ids:
+    - ev-provider-status
+  - id: f-203
+    text: The routing plugin 2.4.1 only changed log formatting. It did not touch prompts.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - provider
+    - version
+    - v2
+    - api
+    - notice
+    - usage
+    - records
+  - fact_id: f-202
+    when_asked_about:
+    - meter
+    - field
+    - pin
+    - fix
+    - reads
+    - v1
+  - fact_id: f-203
+    when_asked_about:
+    - plugin
+    - release
+    - prompt
+    - prompts
+    - prefix
+  fallback_reply: I only know the provider account side. Which call or number?
+  suggested_questions:
+  - text: Did the provider change anything on our account?
+    about:
+    - provider
+  - text: Did the plugin release touch prompts?
+    about:
+    - plugin
+  card:
+    background: Platform engineer for two years. Owns the provider account, keys and API version settings.
+    responsibilities:
+    - the provider account
+    - API version and keys
+    saw:
+    - at: '11:00'
+      what: The provider's v2 rollout reached our account window; no deploy on our side.
+    knows:
+    - Usage records come back from the provider with one cached-token count per request.
+    normal:
+    - Provider changes arrive by email notice and rarely break us.
+    relationships:
+    - person: rhea
+      note: FinOps analyst who reads the cost meter
+evidence:
+- id: ev-msg-rhea
+  component_id: meter
+  kind: message
+  title: Rhea · FinOps analyst
+  available_from:
+    t_virtual_ms: 10800000
+  generator:
+    name: message.text
+    params:
+      sender: Rhea · FinOps analyst
+      text: 'The spend alert fired for the agent platform: cost per task is climbing, and the cached share
+        of input in the usage meter reads zero since late morning. Is something broken, or is it a real
+        cost increase?'
+- id: ev-meter-spend
+  component_id: meter
+  kind: dashboard
+  title: Usage and cost
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: meter
+      source: spend
+- id: ev-meter-cached
+  component_id: meter
+  kind: metric
+  title: Cached share of input (bp)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: meter
+      source: cached_share_bp
+- id: ev-meter-log
+  component_id: meter
+  kind: log
+  title: Meter log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: meter
+      source: meter_log
+- id: ev-provider-status
+  component_id: provider
+  kind: dashboard
+  title: Provider status
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider
+      source: status
+- id: ev-provider-log
+  component_id: provider
+  kind: log
+  title: Provider log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider
+      source: provider_log
+- id: ev-runners
+  component_id: tasks
+  kind: dashboard
+  title: Runner pool dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: tasks
+      source: runners
+- id: ev-routing
+  component_id: router
+  kind: dashboard
+  title: Routing dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: router
+      source: routing
+- id: ev-plugin-release
+  component_id: request-log
+  kind: log
+  title: Plugin release notes
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - '10:50 routing plugin 2.4.1 deployed: log lines now carry a request timestamp'
+      - 10:50 no change to routing policy or prompts listed
+      note: Release notes as posted in the platform channel.
+actions:
+- id: provider-pin-v1
+  component_id: provider
+  title: Pin the account to API v1
+  description: Usage records come back in the v1 shape.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: provider
+      action: pin_api_version
+      params:
+        version: v1
+- id: provider-pin-v2
+  component_id: provider
+  title: Pin the account to API v2
+  description: Keeps the account on the v2 usage shape.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: provider
+      action: pin_api_version
+      params:
+        version: v2
+- id: provider-read-usage
+  component_id: provider
+  title: Read the usage report
+  description: Reads the provider's usage report for today.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: provider
+      action: read_usage
+      params: {}
+- id: meter-read
+  component_id: meter
+  title: Read the meter
+  description: Reads the usage meter counters.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: meter
+      action: read_meter
+      params: {}
+- id: tasks-pause
+  component_id: tasks
+  title: Pause the runner processes
+  description: Stops every runner process from sending new tasks.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: tasks
+      action: pause_processes
+      params: {}
+- id: flags-kill-switch
+  component_id: flags
+  title: Kill the rollout flag
+  description: Turns the routing-v2 rollout off for everyone.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  effect:
+    type: component.act
+    params:
+      component_id: flags
+      action: kill_switch
+      params: {}

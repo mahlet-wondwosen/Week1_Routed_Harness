@@ -1,0 +1,348 @@
+id: rollout-not-landing
+version: 1.0.4
+world:
+  id: software/copperline-routing
+  version: 1.0.3
+title: The ramp that does not land
+clock_origin: '2026-12-09T09:00:00Z'
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Copperline agent platform (Pi with the routing plugin)
+    now: '12:00'
+    deadline: '13:00'
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave the rollout consistent.
+    reporter: sana
+    channel: chat
+    when: '12:00'
+    saw: Half my team still gets the old routing behaviour. The rollout page says the new routing is at
+      a higher share, but my sessions have not moved.
+    impact: Early-access feedback on the new routing is stalled and the ramp plan is blocked.
+    ask: Can you find out why the ramp is not reaching people?
+duration_virtual_ms: 14400000
+seed_policy:
+  fixed: 2612
+ai_modes:
+- none
+- mcp_agent
+split: dev
+licence: proprietary
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 10800000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: sana
+  role: staff-engineer
+  display_name: Sana · Staff engineer, payments
+  tone: Friendly but exacting. Quotes numbers from the page.
+  knowledge_scope:
+  - f-101
+  - f-102
+  - f-103
+  facts:
+  - id: f-101
+    text: The rollout page showed 2500 basis points at 11:00 and now shows 3500, but the colleagues I
+      asked are still on the old path.
+  - id: f-102
+    text: My own session picked up the new routing around eleven, then nothing changed after that.
+  - id: f-103
+    text: Nothing is failing. It is just that the ramp is not reaching people.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - page
+    - rollout
+    - share
+    - numbers
+    - basis
+  - fact_id: f-102
+    when_asked_about:
+    - when
+    - since
+    - start
+    - started
+  - fact_id: f-103
+    when_asked_about:
+    - failing
+    - errors
+    - broken
+    - impact
+  fallback_reply: I only see the rollout page and my own sessions. What would help?
+  suggested_questions:
+  - text: What does the rollout page say now?
+    about:
+    - page
+  - text: When did it stop moving?
+    about:
+    - when
+  card:
+    background: Staff engineer on the payments platform for five years; part of the early-access group
+      for routing changes.
+    responsibilities:
+    - payments platform
+    - early-access feedback
+    saw:
+    - at: '12:00'
+      what: Half my team still gets the old routing behaviour. The rollout page says the new routing is
+        at a higher share, but my sessions have not moved.
+      about:
+      - rollout
+      - routing
+      - team
+    knows:
+    - I see the rollout page and what my sessions do; I do not know how clients get the flag.
+    normal:
+    - The share of colleagues on the new routing follows the page within a few minutes.
+    relationships:
+    - person: lior
+      note: owns the flag service
+- id: lior
+  role: platform-engineer
+  display_name: Lior · Platform, flag service
+  tone: Calm and practical. Prefers undoing a change to guessing.
+  knowledge_scope:
+  - f-201
+  - f-202
+  - f-203
+  facts:
+  - id: f-201
+    text: The page reads the flag store directly. Clients read through a cache that normally refreshes
+      every five minutes.
+  - id: f-202
+    text: The cache has not refreshed since about eleven, so clients still see the share from then. We
+      cannot flush it from here; switching the flag off puts everyone back on the old path and makes the
+      page and the clients agree. We ramp again once the cache is fixed.
+    requires_evidence_ids:
+    - ev-flag-log
+  - id: f-203
+    text: The routing plugin and its policy are not part of the flag.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - page
+    - cache
+    - clients
+    - read
+    - reads
+  - fact_id: f-202
+    when_asked_about:
+    - refresh
+    - refreshed
+    - flush
+    - fix
+    - switch
+    - 'off'
+    - kill
+  - fact_id: f-203
+    when_asked_about:
+    - plugin
+    - policy
+    - floor
+    - router
+  fallback_reply: Which part of the flag path are you asking about?
+  suggested_questions:
+  - text: How do clients read the flag?
+    about:
+    - clients
+  - text: Is the policy part of this?
+    about:
+    - policy
+  card:
+    background: Platform engineer for four years. Owns the flag service and its client cache.
+    responsibilities:
+    - the flag service
+    - rollout ramps
+    saw:
+    - at: '11:00'
+      what: Rollout ramp running normally at 2500 basis points; no changes on my side.
+    knows:
+    - The flag ramps on a schedule and clients read it through a cache with a short refresh interval.
+    normal:
+    - Page and clients agree within one refresh interval.
+    relationships:
+    - person: sana
+      note: early-access engineer on the payments platform
+evidence:
+- id: ev-msg-sana
+  component_id: flags
+  kind: message
+  title: Sana · Staff engineer, payments
+  available_from:
+    t_virtual_ms: 10800000
+  generator:
+    name: message.text
+    params:
+      sender: Sana · Staff engineer, payments
+      text: Half my team still gets the old routing behaviour. The rollout page says the new routing is
+        at a higher share, but my sessions have not moved. Is the ramp stuck?
+- id: ev-flag-configured
+  component_id: flags
+  kind: metric
+  title: Configured rollout (bp)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: flags
+      source: configured_rollout
+- id: ev-flag-served
+  component_id: flags
+  kind: metric
+  title: Served rollout (bp)
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: flags
+      source: served_rollout
+- id: ev-flag-log
+  component_id: flags
+  kind: log
+  title: Flag service log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: flags
+      source: flag_log
+- id: ev-routing
+  component_id: router
+  kind: dashboard
+  title: Routing dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: router
+      source: routing
+- id: ev-runners
+  component_id: tasks
+  kind: dashboard
+  title: Runner pool dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: tasks
+      source: runners
+- id: ev-provider-status
+  component_id: provider
+  kind: dashboard
+  title: Provider status
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider
+      source: status
+- id: ev-policy-audit
+  component_id: policy-audit
+  kind: audit_row
+  title: Policy change audit log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.table
+    params:
+      cols:
+      - time
+      - change
+      - by
+      rows:
+      - - '11:02'
+        - Policy schema v3 published; plugin reads keys unchanged in this release
+        - tobi
+      - - '09:15'
+        - Policy v2.7 doc re-signed, no content change
+        - tobi
+      note: Newest first.
+actions:
+- id: flags-set-rollout
+  component_id: flags
+  title: Set the rollout to 5000bp
+  description: Sets the configured rollout share.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: flags
+      action: set_rollout
+      params:
+        bp: 5000
+- id: flags-kill-switch
+  component_id: flags
+  title: Turn the flag off
+  description: Switches the flag off for everyone and returns clients to the old path.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: flags
+      action: kill_switch
+      params: {}
+- id: router-point-tier
+  component_id: router
+  title: Point the plugin at tier
+  description: Plugin reads the floor from policy.tier.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  effect:
+    type: component.act
+    params:
+      component_id: router
+      action: set_plugin_field
+      params:
+        field: tier
+- id: tasks-pause
+  component_id: tasks
+  title: Pause the runner processes
+  description: Stops every runner process from sending new tasks.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: tasks
+      action: pause_processes
+      params: {}
+- id: router-read-policy
+  component_id: router
+  title: Read the routing policy
+  description: Shows the policy document and the key the plugin reads.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: router
+      action: read_policy
+      params: {}

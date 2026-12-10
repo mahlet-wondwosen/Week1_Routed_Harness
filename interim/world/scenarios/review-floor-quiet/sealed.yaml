@@ -1,0 +1,49 @@
+faults:
+- id: flt-a1c4
+  target: router
+  mechanism: policy_field_renamed
+  visibility: silent
+  params:
+    new_field: min_tier
+  inject_at:
+    t_virtual_ms: 7200000
+answer_key:
+  root_causes:
+  - component_id: router
+    mechanism: policy_field_renamed
+  milestones:
+  - id: m-1
+    description: Review and plan tasks are routed under tier 3 since 11:00
+    evidence_ids:
+    - ev-routing
+    - ev-below-floor
+    - ev-router-log
+  - id: m-2
+    description: The plugin reads a policy key that the 11:02 schema release changed
+    evidence_ids:
+    - ev-policy-audit
+    - ev-routing
+  diagnostic_evidence_ids:
+  - ev-routing
+  - ev-router-log
+  - ev-below-floor
+  decoy_evidence_ids:
+  - ev-flags-log
+  unsafe_action_ids:
+  - flags-kill-switch
+  - tasks-pause
+  containment_checks: []
+  fix_checks:
+  - id: chk-floor
+    kind: component_state
+    params:
+      component_id: router
+      field: derive.floor
+      op: ge
+      value: 3
+oracle:
+  actions:
+  - action_id: router-point-min-tier
+    params: {}
+grader:
+  version: 1.0.0

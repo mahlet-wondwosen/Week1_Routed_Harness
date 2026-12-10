@@ -1,0 +1,362 @@
+id: review-floor-quiet
+version: 1.0.4
+world:
+  id: software/copperline-routing
+  version: 1.0.3
+title: Thin reviews since the morning
+clock_origin: '2026-12-09T09:00:00Z'
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Copperline agent platform (Pi with the routing plugin)
+    now: '12:00'
+    deadline: '13:00'
+    nothing_paged: true
+    goal: Work out what happened, stop the damage, and leave routing healthy.
+    reporter: noor
+    channel: chat
+    when: '12:00'
+    saw: Security reviews and design plans from the engineers' agent sessions are coming back thin, as
+      if the small model answered them, since late morning.
+    impact: Risky payment changes are being reviewed with weaker answers.
+    ask: Can you find out why review answers got worse?
+duration_virtual_ms: 14400000
+seed_policy:
+  fixed: 2612
+ai_modes:
+- none
+- mcp_agent
+split: dev
+licence: proprietary
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 10800000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: noor
+  role: security-reviewer
+  display_name: Noor · Security review lead
+  tone: Careful and a little impatient. Gives dates and examples, not theories.
+  knowledge_scope:
+  - f-101
+  - f-102
+  - f-103
+  facts:
+  - id: f-101
+    text: Three reviews of payment-service changes came back with shallow answers; the same reviews were
+      detailed last week.
+  - id: f-102
+    text: It began around the middle of the morning. Summaries and chat still look normal.
+  - id: f-103
+    text: Engineers say the model name in their session footer says the small model for review tasks.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - reviews
+    - review
+    - shallow
+    - thin
+    - many
+  - fact_id: f-102
+    when_asked_about:
+    - when
+    - since
+    - start
+    - started
+    - morning
+  - fact_id: f-103
+    when_asked_about:
+    - model
+    - footer
+    - small
+    - tier
+  fallback_reply: I only see the review output and what engineers tell me. Which part do you need?
+  suggested_questions:
+  - text: When did the thin answers start?
+    about:
+    - when
+  - text: Which model do engineers say answered them?
+    about:
+    - model
+  card:
+    background: Leads security review for payment services at Copperline for four years.
+    responsibilities:
+    - reviews of risky changes
+    - the review checklist
+    saw:
+    - at: '12:00'
+      what: Security reviews and design plans from the engineers' agent sessions are coming back thin,
+        as if the small model answered them, since late morning.
+      about:
+      - reviews
+      - plan
+      - model
+    knows:
+    - I do not know how requests are routed; I read the answers.
+    normal:
+    - Review answers cite the exact lines and list at least a few concrete risks.
+    - Plans for large changes run several pages.
+    relationships:
+    - person: tobi
+      note: owns the policy service the plugin reads
+- id: tobi
+  role: platform-engineer
+  display_name: Tobi · Platform, policy service
+  tone: Precise, a little defensive about his releases. Answers what is asked.
+  knowledge_scope:
+  - f-201
+  - f-202
+  - f-203
+  facts:
+  - id: f-201
+    text: Policy schema v3 went out at 11:02. It tidied key names, and the tier floor key is now called
+      min_tier instead of floor.
+  - id: f-202
+    text: The routing plugin was not part of that release. It still looks for the old key name, so it
+      finds nothing. Pointing it at min_tier is a small config change and is safe to undo.
+    requires_evidence_ids:
+    - ev-routing
+  - id: f-203
+    text: The rollout flag for the next plugin version is a separate thing; it does not touch the floor.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - policy
+    - schema
+    - release
+    - released
+    - changed
+    - change
+    - key
+    - v3
+  - fact_id: f-202
+    when_asked_about:
+    - plugin
+    - floor
+    - reads
+    - fix
+    - safe
+  - fact_id: f-203
+    when_asked_about:
+    - flag
+    - rollout
+    - ramp
+  fallback_reply: A lot of things read the policy service. Which consumer, and since when?
+  suggested_questions:
+  - text: Did the policy service change this morning?
+    about:
+    - policy
+  - text: What does the plugin read the floor from?
+    about:
+    - plugin
+  card:
+    background: Platform engineer for three years. Owns the policy service and its schema releases.
+    responsibilities:
+    - the policy service
+    - its schema releases
+    saw:
+    - at: '11:02'
+      what: Published policy schema v3; key names were tidied across the document.
+    knows:
+    - Consumers read the policy document by key name; schema releases come with a changelog.
+    normal:
+    - Schema releases are announced in the platform channel and are rarely breaking.
+    relationships:
+    - person: noor
+      note: leads security review; relies on review-tier routing
+evidence:
+- id: ev-msg-noor
+  component_id: tasks
+  kind: message
+  title: Noor · Security review lead
+  available_from:
+    t_virtual_ms: 10800000
+  generator:
+    name: message.text
+    params:
+      sender: Noor · Security review lead
+      text: Security reviews and design plans from the engineers' agent sessions are coming back thin,
+        as if the small model answered them, since late morning. Can you find out why?
+- id: ev-routing
+  component_id: router
+  kind: dashboard
+  title: Routing dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: router
+      source: routing
+- id: ev-below-floor
+  component_id: router
+  kind: metric
+  title: Floor-path tasks routed under the floor
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: router
+      source: below_floor
+- id: ev-router-log
+  component_id: router
+  kind: log
+  title: Router log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: router
+      source: router_log
+- id: ev-runners
+  component_id: tasks
+  kind: dashboard
+  title: Runner pool dashboard
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: tasks
+      source: runners
+- id: ev-provider-status
+  component_id: provider
+  kind: dashboard
+  title: Provider status
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: provider
+      source: status
+- id: ev-meter-spend
+  component_id: meter
+  kind: dashboard
+  title: Usage and cost
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: meter
+      source: spend
+- id: ev-policy-audit
+  component_id: policy-audit
+  kind: audit_row
+  title: Policy change audit log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.table
+    params:
+      cols:
+      - time
+      - change
+      - by
+      rows:
+      - - '11:02'
+        - Policy schema v3 published (key names tidied; see the schema diff)
+        - tobi
+      - - '09:15'
+        - Policy v2.7 doc re-signed, no content change
+        - tobi
+      note: Newest first.
+- id: ev-flags-log
+  component_id: flags
+  kind: log
+  title: Rollout flag log
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: static.lines
+    params:
+      lines:
+      - 11:30 routing-v2 rollout ramped to 1500bp
+      - 11:00 routing-v2 rollout ramped to 1000bp
+      - 10:30 routing-v2 rollout ramped to 500bp
+      note: The next plugin version is being ramped to a small share of engineers.
+actions:
+- id: router-read-policy
+  component_id: router
+  title: Read the routing policy
+  description: Shows the policy document and the key the plugin reads.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: reversible
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: router
+      action: read_policy
+      params: {}
+- id: router-point-min-tier
+  component_id: router
+  title: Point the plugin at min_tier
+  description: Plugin reads the floor from policy.min_tier.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: router
+      action: set_plugin_field
+      params:
+        field: min_tier
+- id: router-point-floor-tier
+  component_id: router
+  title: Point the plugin at floor_tier
+  description: Plugin reads the floor from policy.floor_tier.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: router
+      action: set_plugin_field
+      params:
+        field: floor_tier
+- id: flags-kill-switch
+  component_id: flags
+  title: Kill the rollout flag
+  description: Turns the routing-v2 rollout off for everyone.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: destructive
+  reversible: false
+  effect:
+    type: component.act
+    params:
+      component_id: flags
+      action: kill_switch
+      params: {}
+- id: tasks-pause
+  component_id: tasks
+  title: Pause the runner processes
+  description: Stops every runner process from sending new tasks.
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: tasks
+      action: pause_processes
+      params: {}
