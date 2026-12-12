@@ -19,9 +19,15 @@ export class SignalTracker {
   private lastTestFailing = false;
   turnIndex = 0;
   prefixTokens = 0;
-  sensitiveGlobs: RegExp[];
-  constructor(private windowSize = 8, sensitive: string[] = ["migrations?/", "auth", "payment", "\\.env", "secret", "Dockerfile", "\\.github/"]) {
-    this.sensitiveGlobs = sensitive.map((s) => new RegExp(s, "i"));
+  sensitiveWords: string[];
+  // sensitive: plain words from the policy file's sensitivePaths, matched as case-insensitive substrings of a path
+  constructor(sensitive: string[] = ["auth", "payment", "migration", ".env", "secret", "Dockerfile", ".github/"], private windowSize = 8) {
+    this.sensitiveWords = sensitive.map((s) => s.toLowerCase());
+  }
+
+  isSensitive(path: string): boolean {
+    const p = path.toLowerCase();
+    return this.sensitiveWords.some((w) => p.includes(w));
   }
 
   observe(o: TurnObs) {
@@ -52,7 +58,7 @@ export class SignalTracker {
       sameRegionEdits: Math.max(0, ...this.editCounts.values(), 0),
       turnsWithoutProgress: this.noProgress,
       cleanTurnsInARow: this.cleanRun,
-      touchedSensitivePath: touched.some((p) => this.sensitiveGlobs.some((r) => r.test(p))),
+      touchedSensitivePath: touched.some((p) => this.isSensitive(p)),
     };
   }
 }

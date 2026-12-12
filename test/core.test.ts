@@ -137,3 +137,64 @@ test("subtask spec validation and delegation threshold", () => {
   assert.equal(shouldDelegate(70000, 60000, true), true);
   assert.equal(shouldDelegate(70000, 60000, false), false);
 });
+import { validatePolicy } from "../extensions/routed-harness/core/policyfile.ts";
+import { subtaskTier, childCalls } from "../extensions/routed-harness/core/subtask.ts";
+import { explain } from "../extensions/routed-harness/core/explain.ts";
+
+const policyText = readFileSync(new URL("../policy/routing-policy.jsonc", import.meta.url), "utf8");
+test("policy: a renamed floor key stops the policy from loading", () => {
+  const broken = policyText.replace('"sensitivePathMinTier"', '"sensitivePathMinimumTier"');
+  assert.throws(() => parsePolicy(broken), /floors\.sensitivePathMinTier/);
+});
+test("policy: a pool model outside allowedModels stops the policy from loading", () => {
+  const raw = JSON.parse(stripJsonc(policyText));
+  raw.allowedModels = raw.allowedModels.filter((m: string) => m !== raw.pool.tier3);
+  assert.ok(validatePolicy(raw).some((e) => e.includes("pool.tier3")));
+});
+test("policy: a floor out of range is rejected", () => {
+  const raw = JSON.parse(stripJsonc(policyText));
+  raw.floors.failingTestsMinTier = 0;
+  assert.ok(validatePolicy(raw).some((e) => e.includes("failingTestsMinTier")));
+});
+test("cost ceiling: no step-up once the task has cost the ceiling", () => {
+  const r = route({ ...base, failedCommandsRecent: 3 }, st({ costSoFarUsd: cfg.limits.costCeilingUsdPerTask }), cfg, rulesEngine(cfg), pool);
+  assert.equal(r.decision.tier, 2);
+  assert.equal(r.decision.rule, "limit:cost-ceiling");
+});
+test("cost ceiling does not override a floor", () => {
+  const r = route({ ...base, failedCommandsRecent: 6 }, st({ costSoFarUsd: 99 }), cfg, rulesEngine(cfg), pool);
+  assert.equal(r.decision.tier, 3);
+  assert.ok(r.decision.rule.startsWith("floor:"));
+});
+test("latency: slow calls with nothing failing step down one tier, through the gate", () => {
+  const loose = { ...cfg, switchGate: { ...cfg.switchGate, minSavingUsd: 0, minSavingFraction: 0 } };
+  const r = route({ ...base }, st({ tier: 3, model: cfg.pool.tier3, medianLatencySec: 120 }), loose, rulesEngine(loose), pool);
+  assert.equal(r.decision.tier, 2);
+  assert.equal(r.decision.rule, "limit:latency-step-down");
+});
+test("latency step-down never goes below a floor", () => {
+  const loose = { ...cfg, switchGate: { ...cfg.switchGate, minSavingUsd: 0, minSavingFraction: 0 } };
+  const r = route({ ...base, touchedSensitivePath: true }, st({ medianLatencySec: 120 }), loose, rulesEngine(loose), pool);
+  assert.equal(r.decision.tier, 2);
+});
+test("sub-task model: sensitive file in the spec raises the sub-task tier to the floor", () => {
+  const t = new SignalTracker(cfg.sensitivePaths);
+  const spec = { goal: "Fix token refresh", files: ["src/auth/token.py"], constraints: [], acceptance: ["pytest"] };
+  assert.equal(subtaskTier(spec, 1, 2, (p) => t.isSensitive(p)), 2);
+  assert.equal(subtaskTier({ ...spec, files: ["src/pager.py"] }, 1, 2, (p) => t.isSensitive(p)), 1);
+});
+test("childCalls reads assistant usage from pi --mode json output", () => {
+  const out = [
+    '{"type":"message_end","message":{"role":"user","content":"x"}}',
+    "not json",
+    '{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-haiku-5-5","usage":{"input":10,"output":5,"cacheRead":0,"cacheWrite":100},"content":[{"type":"text","text":"done"}]}}',
+  ].join("\n");
+  const c = childCalls(out);
+  assert.equal(c.length, 1); assert.equal(c[0].model, "anthropic/claude-haiku-5-5"); assert.equal(c[0].text, "done");
+});
+test("explain: plain words for the rule and the priced switch", () => {
+  const r = route({ ...base, failedCommandsRecent: 3 }, st(), cfg, rulesEngine(cfg), pool);
+  const s = explain(r);
+  assert.match(s, /SWITCHED to anthropic\/claude-opus-5-5/);
+  assert.match(s, /priced before switching/);
+});

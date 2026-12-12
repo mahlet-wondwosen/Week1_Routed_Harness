@@ -1,7 +1,7 @@
 import type { Advice, Engine, SessionFeatures, Tier, Effort } from "../core/types.ts";
 
 // Engine 2: logistic score of "this session is struggling", no LLM.
-// WEIGHTS ARE HAND-SET, NOT TRAINED. Replace by fitting on tuning traces (scripts/fit_logistic.py is a stub plan,
+// WEIGHTS ARE HAND-SET, NOT TRAINED. They should be fitted on tuning traces (not done,
 // see KNOWN_GAPS.md). Until then results from this engine must be reported as "hand-set weights".
 export const DEFAULT_WEIGHTS = { bias: -2.0, failed: 0.55, tests: 0.9, edits: 0.35, noprog: 0.25, clean: -0.3, sens: 0.6 };
 export type Weights = typeof DEFAULT_WEIGHTS;

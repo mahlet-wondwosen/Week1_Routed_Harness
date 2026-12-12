@@ -1,31 +1,36 @@
 // Routing policy. Humans edit this file; engines only advise. Floors and gates here are applied
-// AFTER the engine answers, so no engine can route below a floor. See POLICY.md.
+// AFTER the engine answers, so no engine can route below a floor. See POLICY.md for the same rules in prose.
+// The plugin refuses to start if a required key is missing, renamed, or out of range.
 {
-  "version": 1,
+  "version": 2,
   "pool": {
     "tier1": "anthropic/claude-haiku-5-5",
     "tier2": "anthropic/claude-sonnet-5-5",
     "tier3": "anthropic/claude-opus-5-5"
   },
+  // Only these models may ever be selected. Every pool model must be in this list, or the policy does not load.
   "allowedModels": [
     "anthropic/claude-haiku-5-5",
     "anthropic/claude-sonnet-5-5",
     "anthropic/claude-opus-5-5"
   ],
   "limits": {
-    "costCeilingUsdPerTask": 3.0, // once reached, no step-up except floors; the engine can only hold or go down
-    "latencyTargetSecPerCall": 60 // median seconds per call; above it, a step-down is allowed even if the engine holds
+    "costCeilingUsdPerTask": 3.0, // once the task has cost this much, no step-up except floors
+    "latencyTargetSecPerCall": 60 // median seconds per call; above it, and with nothing failing, step down one tier
   },
   "start": { "tier": 2, "effort": "medium" },
-  "engine": "rules", // "rules" or "logistic" (both need no LLM)
+  "engine": "rules", // "rules" or "logistic" (neither calls an LLM)
+  // Paths that count as sensitive work. A file whose path contains any of these words (any case),
+  // read or edited, raises the sensitive-path floor.
+  "sensitivePaths": ["auth", "payment", "migration", ".env", "secret", "Dockerfile", ".github/"],
   "floors": {
-    "sensitivePathMinTier": 2, // edits touching auth/payment/migrations/.env never run on tier 1
+    "sensitivePathMinTier": 2, // sensitive work never runs on tier 1
     "failingTestsMinTier": 2, // while tests are red, tier 1 is not allowed
-    "repeatedFailureMinTier": 3, // see stepUp.failedCommands
+    "repeatedFailureMinTier": 3, // twice stepUp.failedCommands failures in the window forces tier 3
     "minEffortWhenFailing": "medium"
   },
   "stepUp": {
-    // at least two session signals, any one triggers a step up
+    // session signals; any one triggers a step up of one tier
     "failedCommands": 3, // >= N failed commands in the recent window
     "sameRegionEdits": 4, // >= N edits to the same file in the window
     "turnsWithoutProgress": 6
@@ -33,24 +38,24 @@
   "stepDown": {
     // explicit step-down rule
     "cleanTurnsInARow": 5, // N consecutive clean turns (no failure signal)
-    "minDwellTurns": 4, // never switch again within N turns of the last switch
+    "minDwellTurns": 4, // never step down within N turns of the last switch
     "requireTestsGreen": true,
     "oneTierAtATime": true
   },
   "switchGate": {
     "horizonCalls": 8, // price the decision over this many future calls
-    "minSavingUsd": 0.002, // a downward switch must save at least this over the horizon
-    "minSavingFraction": 0.1,
+    "minSavingUsd": 0.002, // a downward switch must save at least this over the horizon...
+    "minSavingFraction": 0.1, // ...and at least this fraction of the cost of staying
     "expectedNewTokensPerCall": 1500,
-    "expectedOutputTokensPerCall": 600,
-    "forcedStepUpsSkipGate": true // floors and step-ups are priced and logged but not blocked
+    "expectedOutputTokensPerCall": 600
   },
   "subtask": {
     "enabled": true,
     "maxSpecChars": 4000,
-    "minPrefixTokensToDelegate": 60000, // delegate only when a fresh context beats carrying the prefix
-    "defaultTier": 1
+    "minPrefixTokensToDelegate": 60000, // delegate only when the parent's prefix is at least this long
+    "defaultTier": 1 // sub-task model; raised to the sensitive-path floor if the spec names a sensitive file
   },
+  "off": { "pinModel": "anthropic/claude-opus-5-5" }, // "/route off" pins the session to this model
   "compaction": { "treatAsCacheReset": true },
   "trace": { "dir": ".routed-harness/traces" }
 }

@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 
 export interface TraceRecord {
-  ts: string; kind: "decision" | "call" | "compaction" | "subtask" | "switch_off" | "note";
+  ts: string; kind: "loaded" | "start" | "decision" | "call" | "compaction" | "subtask" | "switch_off" | "switch_on" | "receipt" | "note";
   sessionId: string; turn: number; [k: string]: unknown;
 }
 
