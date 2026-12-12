@@ -1,0 +1,11 @@
+{
+  "name": "pi-routed-harness",
+  "version": "0.1.0",
+  "description": "Cache-aware model router for the Pi coding agent: policy separate from engines, every switch priced, readable and switch-off-able.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./extensions/routed-harness/index.ts"] },
+  "scripts": { "test": "node --import tsx --test test/*.test.ts" },
+  "devDependencies": { "tsx": "^4.0.0" }
+}
