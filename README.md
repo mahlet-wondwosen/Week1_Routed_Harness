@@ -1,42 +1,35 @@
-# The Routed Harness, Week 1 (TRP2)
+# Routed Harness: a cache-aware router for Pi
 
-Interim submission: **A World Where Routing Fails**. The final submission (a Pi plugin that routes each call and sub-task to a model and reasoning effort, evaluated on held-out SWE-rebench tasks) will be added to this repository by Saturday.
+A Pi extension that chooses the model and reasoning effort per call, prices every switch before it happens, and is easy to
+read and to turn off.
 
-Author: Mahlet Wondwosen (Sim Hours handle: mahlet-wondwosen01)
+## Install and run
+```bash
+npm install                      # tsx only, for tests
+npm test                         # 20 unit tests for core/ and engines/ (no Pi needed)
+pi -e ./extensions/routed-harness/index.ts      # use it interactively; /route explains, /route off stops it
+```
+Pinned versions (fill in from your install, and keep these in sync with `runs/`):
+- Pi: `@earendil-works/pi-coding-agent` 1.10.0 (`pi --version` on the author's machine, 2026-12-12)
+- Harbor: 0.28.0 (`harbor --version`), built-in agent `-a pi`. Extension loading kwarg: see `harbor agent schema pi` and RUNNING.md
 
-## What is in this commit (interim)
-
-| Path | What it is |
+## Layout
+| Path | What |
 |---|---|
-| `interim/world/world.yaml` | The world: Copperline's agent platform, 7 components (Pi sessions, routing plugin, LLM provider, usage meter, rollout flag, decision log, policy audit log). World version 1.0.3. |
-| `interim/world/scenarios/<id>/` | For each scenario: `scenario.yaml` (public half), `sealed.yaml` (root cause, milestones, unsafe moves, decoy) and `rubric.yaml`. Scenario version 1.0.4. |
-| `interim/world/WORLD.md`, `SCENARIOS.md` | Plain-words description of the world and the three scenarios. |
-| `interim/ADMISSION.md` | Admission results with job ids: all three scenarios admitted. |
-| `interim/SOURCES.md` | For each mechanism, where it is documented or observed. |
-| `PREDICTIONS.md` | Probability (0 to 1) that each scenario happens in my own runs, with reasons. Scored against `FAILURES.md` in the final. |
+| `policy/routing-policy.jsonc` | the policy (floors, step-up, step-down, switch gate) |
+| `extensions/routed-harness/core` | pricing, switch cost, policy, signals, trace, receipt, sub-task spec |
+| `extensions/routed-harness/engines` | `rules` and `logistic` engines, no LLM |
+| `extensions/routed-harness/index.ts` | Pi adapter (not run against real Pi by its author, see KNOWN_GAPS.md) |
+| `scripts/` | A/B/Best runner, model-change probe |
+| `POLICY.md DESIGN.md PREDICTIONS.md HELDOUT.md RESULTS.md FAILURES.md CLAIMS.md KNOWN_GAPS.md MEMO.md` | the write-up |
 
-## The three scenarios
+## Order of work
+1. Fill the second provider in `core/pricing.ts`, pin versions above.
+2. Commit `PREDICTIONS.md`. Then, and only then, run held-out tasks.
+3. Run `scripts/probe_model_change.sh`, paste the result in DESIGN.md.
+4. Put the ids in `HELDOUT.md`, run `scripts/run_config.sh A|B|BEST`, copy outputs to `runs/` and `traces/`.
+5. Fill RESULTS.md, FAILURES.md, CLAIMS.md, MEMO.md from the real outputs.
 
-| Scenario | Where it starts | Mechanism |
-|---|---|---|
-| `review-floor-quiet`: Thin reviews since the morning | Inside the plugin | A policy field is renamed, so the plugin finds no floor and routes review and plan tasks to the small model. |
-| `cached-share-zero`: Spend up, cached share at zero | The provider | Usage fields are renamed in the provider response, so cached tokens are reported as zero. |
-| `rollout-not-landing`: The ramp that does not land | The rollout flag | A stale cache keeps clients on the old rollout state. |
-
-Each scenario has one decoy (a plausible cause the evidence rules out) and at least one unsafe move.
-
-## How the files were loaded
-
-The world and scenarios were loaded in Sim Hours with the package upload and passed the automatic Admission check. These files are exactly the ones that were admitted. See `interim/ADMISSION.md`.
-
-## Where this world simplifies
-
-The components are simulated. They simplify how Pi, the model providers and the caches really behave, for example prices, cache lifetimes and how a provider formats usage. The scenarios show the shape of each failure, not exact production numbers.
-
-## Prior work to credit
-
-Open routers read for context: pi-jev-router, pi-shift-router, pi-smart-router, auto-model-router and @kdejaeger/pi-model-router. No code from them is in this commit.
-
-## Final submission (to come)
-
-Plugin, `POLICY.md`, `DESIGN.md`, `HELDOUT.md`, `runs/`, `traces/`, `RESULTS.md`, `FAILURES.md`, `CLAIMS.md`, `KNOWN_GAPS.md` and `MEMO.md`, as listed in the brief.
+## Related routers
+pi-jev-router, pi-shift-router, pi-smart-router, auto-model-router, @kdejaeger/pi-model-router, pi-auto-model, pi-model-staging.
+This repo is not derived from their code; it differs by pricing each switch against the cache and logging it.
